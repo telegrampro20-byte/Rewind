@@ -39,6 +39,18 @@ jobs:
           grep -n "compileSdk\|minSdk" $K | head
       - name: Dependencies
         run: flutter pub get
+      - name: Patch plugin namespaces
+        run: |
+          for g in $(find ~/.pub-cache -path "*/android/build.gradle"); do
+            if ! grep -q "namespace" "$g"; then
+              m="$(dirname $g)/src/main/AndroidManifest.xml"
+              pkg=$(grep -oE 'package="[^"]+"' "$m" 2>/dev/null | head -1 | sed 's/package="//;s/"//')
+              if [ -n "$pkg" ]; then
+                sed -i "s|^android {|android {\n    namespace \"$pkg\"|" "$g"
+                echo "patched $g -> $pkg"
+              fi
+            fi
+          done
       - name: Patch plugin compileSdk to 36
         run: |
           for f in $(find ~/.pub-cache -path "*/android/build.gradle" -o -path "*/android/build.gradle.kts"); do
